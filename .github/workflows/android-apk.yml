@@ -16,26 +16,26 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Prepare Android project
+      - name: Prepare app and bundled engine
         shell: bash
         run: |
-          mkdir -p android-build/app/src/main/java/com/chess/studio android-build/app/src/main/assets android-build/app/src/main/res/drawable-nodpi
+          mkdir -p android-build/app/src/main/{assets,java/com/chess/studio,res/drawable-nodpi}
           cp ./*.html ./*.css ./*.js ./*.json ./*.wasm ./*.png ./*.webmanifest ./*.txt android-build/app/src/main/assets/
-          cp icon-192.png android-build/app/src/main/res/drawable-nodpi/icon.png
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path('android-build/app/src/main/assets/enhancements.js')
-          s = p.read_text().replace("if('serviceWorker' in navigator&&window.isSecureContext){", "if(false){")
-          p.write_text(s)
-          PY
+          cp icon-512.png android-build/app/src/main/res/drawable-nodpi/studio_icon.png
+          mkdir -p /tmp/stockfish-bundle
+          npm pack stockfish@19.0.2 --pack-destination /tmp
+          tar -xzf /tmp/stockfish-19.0.2.tgz -C /tmp/stockfish-bundle
+          cp /tmp/stockfish-bundle/package/bin/stockfish-19-single.{js,wasm} android-build/app/src/main/assets/
+          sed -i "s/if('serviceWorker' in navigator\&\&window.isSecureContext)/if(false)/" android-build/app/src/main/assets/enhancements.js
+          node <<'NODE'
+          const fs=require('fs'),p='android-build/app/src/main/assets/app.js';
+          let s=fs.readFileSync(p,'utf8');
+          s=s.replace('updateAccuracy();renderReview();',"if(!window.reviewRefreshTimer)window.reviewRefreshTimer=setTimeout(()=>{window.reviewRefreshTimer=0;updateAccuracy();renderReview()},1200);");
+          fs.writeFileSync(p,s);
+          NODE
           cat > android-build/settings.gradle <<'EOF'
-          pluginManagement {
-              repositories { google(); mavenCentral(); gradlePluginPortal() }
-          }
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories { google(); mavenCentral() }
-          }
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
           rootProject.name = 'ChessReviewStudio'
           include ':app'
           EOF
@@ -51,22 +51,19 @@ jobs:
                   applicationId 'com.chess.studio'
                   minSdk 26
                   targetSdk 34
-                  versionCode 1
-                  versionName '1.0'
+                  versionCode 2
+                  versionName '1.1'
               }
           }
           EOF
           cat > android-build/app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <uses-permission android:name="android.permission.INTERNET"/>
-              <application android:label="Chess Review Studio" android:icon="@drawable/icon" android:theme="@android:style/Theme.Material.NoActionBar">
-                  <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN"/>
-                          <category android:name="android.intent.category.LAUNCHER"/>
-                      </intent-filter>
-                  </activity>
-              </application>
+            <uses-permission android:name="android.permission.INTERNET"/>
+            <application android:label="Chess Review Studio" android:icon="@drawable/studio_icon" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false">
+              <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
+                <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+              </activity>
+            </application>
           </manifest>
           EOF
           cat > android-build/app/src/main/java/com/chess/studio/MainActivity.java <<'EOF'
@@ -78,62 +75,49 @@ jobs:
           import android.webkit.*;
           import java.io.InputStream;
           public class MainActivity extends Activity {
-              private WebView web;
-              private ValueCallback<Uri[]> chooser;
-              @Override public void onCreate(Bundle state) {
-                  super.onCreate(state);
-                  web = new WebView(this);
-                  web.getSettings().setJavaScriptEnabled(true);
-                  web.getSettings().setDomStorageEnabled(true);
-                  web.setWebViewClient(new WebViewClient() {
-                      @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                          Uri url = request.getUrl();
-                          if (!"appassets.androidplatform.net".equals(url.getHost())) return null;
-                          String path = url.getPath();
-                          if (path == null || path.equals("/")) path = "/index.html";
-                          if (path.contains("..")) return null;
-                          path = path.substring(1);
-                          String mime = path.endsWith(".wasm") ? "application/wasm" :
-                              path.endsWith(".js") ? "text/javascript" :
-                              path.endsWith(".css") ? "text/css" :
-                              path.endsWith(".html") ? "text/html" :
-                              path.endsWith(".json") ? "application/json" :
-                              path.endsWith(".png") ? "image/png" :
-                              path.endsWith(".webmanifest") ? "application/manifest+json" : "text/plain";
-                          try {
-                              InputStream stream = getAssets().open(path);
-                              return new WebResourceResponse(mime, "UTF-8", stream);
-                          } catch (Exception e) { return null; }
-                      }
-                  });
-                  web.setWebChromeClient(new WebChromeClient() {
-                      @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
-                          if (chooser != null) chooser.onReceiveValue(null);
-                          chooser = callback;
-                          try { startActivityForResult(params.createIntent(), 10); }
-                          catch (Exception e) { chooser.onReceiveValue(null); chooser = null; }
-                          return true;
-                      }
-                  });
-                  setContentView(web);
-                  web.loadUrl("https://appassets.androidplatform.net/index.html");
-              }
-              @Override protected void onActivityResult(int request, int result, Intent data) {
-                  super.onActivityResult(request, result, data);
-                  if (request == 10 && chooser != null) {
-                      chooser.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
-                      chooser = null;
-                  }
-              }
-              @Override public void onBackPressed() {
-                  if (web.canGoBack()) web.goBack(); else super.onBackPressed();
-              }
+            private WebView web;
+            private ValueCallback<Uri[]> chooser;
+            @Override public void onCreate(Bundle state) {
+              super.onCreate(state);
+              web=new WebView(this);
+              web.getSettings().setJavaScriptEnabled(true);
+              web.getSettings().setDomStorageEnabled(true);
+              web.setWebViewClient(new WebViewClient() {
+                @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                  Uri url=request.getUrl();
+                  if(!"appassets.androidplatform.net".equals(url.getHost())) return null;
+                  String path=url.getPath();
+                  if(path==null || path.equals("/")) path="/index.html";
+                  if(path.contains("..")) return null;
+                  path=path.substring(1);
+                  String mime=path.endsWith(".wasm")?"application/wasm":path.endsWith(".js")?"text/javascript":path.endsWith(".css")?"text/css":path.endsWith(".html")?"text/html":path.endsWith(".json")?"application/json":path.endsWith(".png")?"image/png":path.endsWith(".webmanifest")?"application/manifest+json":"text/plain";
+                  try { InputStream stream=getAssets().open(path); return new WebResourceResponse(mime,"UTF-8",stream); } catch(Exception e) { return null; }
+                }
+              });
+              web.setWebChromeClient(new WebChromeClient() {
+                @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                  if(chooser!=null) chooser.onReceiveValue(null);
+                  chooser=callback;
+                  try { startActivityForResult(params.createIntent(),10); } catch(Exception e) { chooser.onReceiveValue(null); chooser=null; }
+                  return true;
+                }
+              });
+              setContentView(web);
+              web.loadUrl("https://appassets.androidplatform.net/index.html");
+            }
+            @Override protected void onActivityResult(int request,int result,Intent data) {
+              super.onActivityResult(request,result,data);
+              if(request==10 && chooser!=null) { chooser.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result,data)); chooser=null; }
+            }
+            @Override public void onBackPressed() { if(web.canGoBack()) web.goBack(); else super.onBackPressed(); }
           }
           EOF
-      - name: Build debug APK
-        run: gradle -p android-build :app:assembleDebug --no-daemon
+      - name: Build named APK
+        run: |
+          gradle -p android-build :app:assembleDebug --no-daemon
+          cp android-build/app/build/outputs/apk/debug/app-debug.apk Chess-Review-Studio.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Chess-Review-Studio-APK
-          path: android-build/app/build/outputs/apk/debug/app-debug.apk
+          name: Chess-Review-Studio
+          path: Chess-Review-Studio.apk
           if-no-files-found: error
