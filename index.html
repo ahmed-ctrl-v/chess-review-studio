@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101722"><title>Chess Review Studio</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="stylesheet" href="style.css"></head>
+<body><main>
+<header><div class="logo">♞</div><div><h1>Chess Review Studio</h1><p>Explore your games with local analysis</p></div><span id="offlineStatus" class="offline-status" hidden></span><button id="editorOpen" class="settings-button">Board editor</button><button id="settingsOpen">⚙ Settings</button></header>
+<section class="panel"><h2>Import a game</h2>
+<form id="lookup"><select id="source" aria-label="Platform"><option value="chess">Chess.com</option><option value="lichess">Lichess</option></select><input id="username" placeholder="Username" required><button>Find games</button></form>
+<p id="message" role="status">Username search requires internet. PGN review works offline.</p>
+<div id="games"></div>
+<details><summary>Paste or upload PGN</summary><textarea id="pgn" placeholder="Paste a completed game in PGN format"></textarea><div class="row"><button id="load">Load PGN</button><label class="upload">Open PGN file<input type="file" id="file" accept=".pgn,.txt"></label></div></details></section>
+<section class="workspace" id="workspace" hidden>
+<div><div id="players" class="panel"></div><p id="freeHint" hidden>Select a piece and a legal square to play from this position.</p><section class="coach panel"><h3>Coach notes</h3><p id="coachText">Select a move to see notes.</p></section><div id="board" class="board"></div><div id="moveCard" class="move-card" aria-live="polite"><span class="move-icon" id="moveIcon">♟</span><div><strong id="moveTitle">Starting position</strong><p id="moveDetail">Step through the game to review moves.</p></div></div><div class="row controls"><button id="first">|◀</button><button id="prev">◀</button><input type="range" id="slider" min="0" value="0" aria-label="Position"><button id="next">▶</button><button id="last">▶|</button><button id="flip">Flip</button></div></div>
+<aside class="panel review-panel"><h2>Game review</h2><div class="review-settings">
+<label for="engineFlavor">Engine<select id="engineFlavor"><option value="lite">Lite</option><option value="full">Full</option></select></label>
+<label for="effort">Analysis time<select id="effort"><option value="200">Quick</option><option value="600" selected>Normal</option><option value="1500">Deep</option><option value="5000">Extended</option></select></label>
+</div><button id="analyze">Analyze game</button><button id="stop" hidden>Stop analysis</button><p id="progress" role="status">Ready to analyze.</p><div id="summary"></div>
+<h3>Evaluation graph</h3><canvas id="graph" width="600" height="160" aria-label="White advantage over the game"></canvas>
+<h3>Position feedback</h3><div id="feedback">Navigate the game to inspect moves.</div><h3>Moves</h3><div id="moves"></div><h3>Opening explorer</h3><div id="openingInfo">Loading opening catalog…</div><div id="openingMoves" class="opening-moves"></div>
+
+</aside>
+</section>
+<section class="panel library"><details><summary>Saved reviews</summary><p>Analyses are stored on this device.</p><div id="savedReviews"></div></details></section>
+</main>
+<section id="studyDialog" class="inline-study panel" hidden aria-label="Variation analysis">
+<div class="dialog-head"><div><h2 id="studyTitle">Engine variation</h2><p id="studyMessage" role="status"></p></div><button id="studyClose" aria-label="Close study board">Close</button></div>
+<div class="study-layout"><div id="studyBoard" class="board study-board"></div>
+<div class="study-sidebar"><div class="row study-controls"><button id="studyBack">◀ Back</button><button id="studyForward">Next ▶</button><button id="studyReset">Reset</button><button id="studyFlip">Flip</button><button id="studyEngine">Analyze here</button></div>
+<label class="study-arrow-option"><input id="studyArrow" type="checkbox" checked> Next move arrow</label><h3>Continuation</h3><div id="studyLine" class="study-line"></div><div id="studyBranches"></div><div id="studyOpenings"></div></div></div></section><dialog id="editorDialog"><div class="dialog-head"><h2>Board editor</h2><button id="editorClose" aria-label="Close board editor">✕</button></div>
+<p>Select a piece, then select squares to place it.</p>
+<div id="editorPalette" class="editor-palette"></div>
+<div id="editorBoard" class="board editor-board"></div>
+<div class="row editor-actions"><button id="editorStart">Starting position</button><button id="editorClear">Clear</button><button id="editorCurrent">Current position</button></div>
+<label>Side to move<select id="editorTurn"><option value="w">White</option><option value="b">Black</option></select></label>
+<fieldset id="editorRights"><legend>Castling rights</legend><label><input type="checkbox" value="K"> White kingside</label><label><input type="checkbox" value="Q"> White queenside</label><label><input type="checkbox" value="k"> Black kingside</label><label><input type="checkbox" value="q"> Black queenside</label></fieldset>
+<label>FEN position<input id="editorFen" spellcheck="false" placeholder="Paste a FEN"></label>
+<div class="row editor-actions"><button id="editorLoadFen">Load FEN</button><button id="editorPlay">Use position</button></div>
+<p id="editorMessage" role="status"></p></dialog>
+<dialog id="promoteDialog"><h2>Promote pawn</h2><form method="dialog" class="row"><button value="q">Queen</button><button value="r">Rook</button><button value="b">Bishop</button><button value="n">Knight</button><button value="cancel">Cancel</button></form></dialog>
+<dialog id="settingsDialog"><div class="dialog-head"><h2>Appearance settings</h2><button id="settingsClose" aria-label="Close settings">✕</button></div>
+<div class="settings-grid">
+<label>App theme<select id="appTheme"><option value="night">Midnight</option><option value="forest">Forest</option><option value="violet">Violet</option><option value="day">Daylight</option></select></label>
+<label>Board palette<select id="boardTheme"><option value="sage">Sage</option><option value="wood">Classic wood</option><option value="blue">Ocean</option><option value="slate">Slate</option><option value="custom">Custom</option></select></label>
+<label>Light squares<input type="color" id="lightColor" value="#eadcbd"></label>
+<label>Dark squares<input type="color" id="darkColor" value="#71917e"></label>
+<label>Chess pieces<select id="pieceStyle"><option value="classic">Classic pieces</option><option value="carved">Carved pieces</option><option value="symbols">Unicode symbols</option></select></label>
+<label>Animations<select id="motion"><option value="on">On</option><option value="off">Off</option></select></label>
+<label>Board coordinates<select id="coordinates"><option value="on">Show</option><option value="off">Hide</option></select></label>
+</div><div id="appearancePreview" class="appearance-preview" aria-label="Piece and board preview"></div>
+<button id="settingsReset">Restore defaults</button></dialog>
+<script src="engine.js"></script><script src="stockfish-client.js"></script><script src="appearance.js"></script><script src="app.js"></script><script src="enhancements.js"></script></body></html>
+
+
+
+

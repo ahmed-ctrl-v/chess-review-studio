@@ -1,0 +1,9 @@
+Opening names and moves
+Source: Lichess chess-openings contributors
+https://github.com/lichess-org/chess-openings
+License: CC0 1.0 Universal Public Domain Dedication
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The bundled openings.json is a position index derived from the five
+Lichess opening TSV files. Continuations reflect catalog entries, not
+master game frequency or popularity.

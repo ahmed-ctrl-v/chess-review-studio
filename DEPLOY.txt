@@ -1,0 +1,26 @@
+Deploying Chess Review Studio
+
+GitHub Pages
+1. Create a public GitHub repository.
+2. Upload the contents of the review folder to the repository root.
+3. In Settings > Pages, select Deploy from a branch, then main and / (root).
+4. Open the HTTPS address GitHub Pages displays.
+
+Cloudflare Pages
+1. Create a Pages project with Direct Upload or connect a Git repository.
+2. Upload the static files in this folder. No build command is needed.
+3. Open the provided HTTPS pages.dev address.
+
+The app runs Stockfish in each visitor's browser. The local Node server
+is only needed for local development and does not run on static hosts.
+Username search needs internet. PGN review works offline after the app
+has finished caching its assets on a supported browser.
+
+The lightweight engine is included in chess-review.zip. To offer the full
+engine, add stockfish-19-single.js and stockfish-19-single.wasm from the
+optional engine pack. The WASM file is 99,169,054 bytes. Check your host's
+per-file limit before uploading. Cloudflare Pages limits individual assets
+to 25 MiB, so use the included lite engine there.
+
+Keep Copying.txt, OPENINGS-LICENSE.txt and the source references in README.txt
+with the deployed files. Stockfish is distributed under GPLv3.
